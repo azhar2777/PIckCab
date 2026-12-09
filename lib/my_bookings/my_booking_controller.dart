@@ -62,9 +62,19 @@ class MyBookingController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    fetchMyBookings();
-    fetchIndianCities();
-    fetchBookedByMe();
+    // fetchMyBookings();
+    // fetchIndianCities();
+    // fetchBookedByMe();
+  }
+
+  void callAllFunction() async{
+
+    await fetchMyBookings();
+    print("MyBookingController fetchMyBookings called");
+    await fetchIndianCities();
+    print("MyBookingController fetchIndianCities called");
+    await fetchBookedByMe();
+    print("MyBookingController fetchBookedByMe called");
   }
 
   // =============================================

@@ -1573,7 +1573,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                   ),
                 ),
 
-                SizedBox(height:  controllerDashboard.showDelete.value ? 10:0),
+                SizedBox(height:  !controllerDashboard.showDelete.value ? 10:10),
                 controllerDashboard.showDelete.value ?
                 SizedBox(
                   width: double.infinity,
@@ -1599,7 +1599,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                     ),
                   ),
                 ):Container(),
-
+                const SizedBox(height: 50),
 
               ],
             ],

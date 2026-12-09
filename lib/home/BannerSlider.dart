@@ -69,6 +69,35 @@ class BannerSlides extends StatelessWidget {
                   "${imageurl}Banners/${item.image.toString()}",
                   width: double.infinity,
                   fit: BoxFit.cover,
+                  // 1. Placeholder shown while loading
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      width: double.infinity,
+                      color: Colors.grey.shade200,
+                      child: const Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    );
+                  },
+                  // 2. Fallback shown if the image fails to load
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: double.infinity,
+                      color: Colors.grey.shade200,
+                      child: const Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.grey,
+                          size: 30,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             );

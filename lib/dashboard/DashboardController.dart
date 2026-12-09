@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pickcab_partner/alerts/alerts_controller.dart';
+import 'package:pickcab_partner/chatlist/ConversationController.dart';
 import 'package:pickcab_partner/dashboard/AddCityBottomSheet.dart';
 import 'package:pickcab_partner/services/presence_service.dart';
 import 'package:pickcab_partner/utils/Utils.dart';
@@ -70,7 +71,12 @@ class DashboardController extends GetxController with WidgetsBindingObserver {
       Get.find<HomeController>().callAllFunctions();
       Get.find<AlertsController>().fetchCities();
     } else if (index == 1) {
-      Get.find<MyBookingController>().fetchMyBookings();
+      Get.find<MyBookingController>().callAllFunction();
+    }
+    else if(index == 3){
+      if (Get.isRegistered<ConversationController>()) {
+        Get.find<ConversationController>().getConversation();
+      }
     }
   }
 
@@ -88,7 +94,6 @@ class DashboardController extends GetxController with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!isClosed) {
         debugPrint("pickCabAlertDialog called from onInit");
-
         checkForMandatoryUpdate();
       }
     });
@@ -102,16 +107,7 @@ class DashboardController extends GetxController with WidgetsBindingObserver {
           
           debugPrint("pickCabAlertDialog called from didChangeAppLifecycleState");
           checkForMandatoryUpdate();
-          // Utils.pickCabAlertDialog(
-          //   context: Get.context!,
-          //   title: "Update Required",
-          //   message:
-          //       "A new version of PickCab is available. Please update the app to continue using it.",
-          //   buttonText: "Update Now",
-          //   onPressed: () {
-          //     openPlayStore();
-          //   },
-          // );
+
         }
       });
     }
@@ -277,17 +273,27 @@ class DashboardController extends GetxController with WidgetsBindingObserver {
         if (json["status"] == true) {
           final data = json["user_data"];
           final userCity = json["user_city"];
+          final userCar = json["user_car"];
           // print("UserData");
           // print(data);
 
           final prefs = await SharedPreferences.getInstance();
 
-          await prefs.setString("mobile_number", data['user_mobile']);
-          await prefs.setString("user_name", data['user_name']);
           final newUserImage = data["user_image"] != null &&
-                  data["user_image"].toString().isNotEmpty
+              data["user_image"].toString().isNotEmpty
               ? "$imageurl/${data["user_image"]}"
               : "";
+          final Map<String, dynamic> profileBundle = {
+            "user_data": data,
+            "user_city": userCity,
+            "user_car": userCar,
+            "user_image_url": newUserImage,
+          };
+          await prefs.setString("user_profile_data", jsonEncode(profileBundle));
+
+          await prefs.setString("mobile_number", data['user_mobile']);
+          await prefs.setString("user_name", data['user_name']);
+
           await prefs.setString("user_image", newUserImage);
 
           if (allowedMobiles.contains("${data['user_mobile']}")) {

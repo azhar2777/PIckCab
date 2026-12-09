@@ -34,7 +34,7 @@ class AlertsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    fetchIndianCities(); // Load once
+    // fetchIndianCities(); // Load once
   }
 
 

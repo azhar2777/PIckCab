@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 import 'package:flutter_localizations/flutter_localizations.dart' as flutter_localizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/material.dart' as legacy;
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:pickcab_partner/services/AnrReportService.dart';
 import 'package:pickcab_partner/services/presence_service.dart';
 
 import 'Notificationcheck/notificationservicene.dart';
@@ -15,6 +17,25 @@ import 'notificationservice/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Error Handling
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+
+    AnrReportService.saveError(
+      details.exception.toString(),
+      details.stack?.toString() ?? '',
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    AnrReportService.saveError(
+      error.toString(),
+      stack.toString(),
+    );
+
+    return true;
+  };
+
   // Set Edge yto Edge support
   await SystemChrome.setEnabledSystemUIMode(
     SystemUiMode.edgeToEdge,

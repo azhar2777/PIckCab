@@ -1,29 +1,28 @@
 import 'dart:convert';
 
 import 'package:dropdown_button2/dropdown_button2.dart';
-import 'package:flutter/material.dart' as legacy;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_places_flutter/google_places_flutter.dart';
 import 'package:google_places_flutter/model/prediction.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
 import '../../includes/header.dart';
 import 'new_booking_controller.dart';
 
-import 'package:http/http.dart' as http;
-
 class NewBookingScreen extends StatelessWidget {
   const NewBookingScreen({super.key});
 
+
   void _showCityDialog(
-    BuildContext context,
-    NewBookingController c,
-    TextEditingController controller,
-    String label,
-  ) {
+      BuildContext context,
+      NewBookingController c,
+      TextEditingController controller,
+      String label,
+      ) {
     final searchController = TextEditingController();
 
     showModalBottomSheet(
@@ -84,29 +83,29 @@ class NewBookingScreen extends StatelessWidget {
             const SizedBox(height: 16),
             Expanded(
               child: Obx(
-                () => c.filteredCities.isEmpty
+                    () => c.filteredCities.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        itemCount: c.filteredCities.length,
-                        itemBuilder: (context, index) {
-                          final city = c.filteredCities[index];
-                          return ListTile(
-                            leading: const Icon(
-                              Icons.location_on,
-                              color: Color(0xFF6A1B9A),
-                            ),
-                            title: Text(
-                              city,
-                              style: GoogleFonts.poppins(fontSize: 16),
-                            ),
-                            onTap: () {
-                              controller.text = city;
-                              Navigator.pop(ctx);
-                            },
-                          );
-                        },
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: c.filteredCities.length,
+                  itemBuilder: (context, index) {
+                    final city = c.filteredCities[index];
+                    return ListTile(
+                      leading: const Icon(
+                        Icons.location_on,
+                        color: Color(0xFF6A1B9A),
                       ),
+                      title: Text(
+                        city,
+                        style: GoogleFonts.poppins(fontSize: 16),
+                      ),
+                      onTap: () {
+                        controller.text = city;
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -116,167 +115,153 @@ class NewBookingScreen extends StatelessWidget {
   }
 
   void _showCityAutocomplete(
-    BuildContext context,
-    NewBookingController c,
-    TextEditingController textController,
-    String label,
-  ) {
+      BuildContext context,
+      NewBookingController c,
+      TextEditingController textController,
+      String label,
+      ) {
     final tempController = TextEditingController();
     final searchFocusNode = FocusNode();
 
     showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (searchFocusNode.canRequestFocus) {
-              FocusScope.of(ctx).requestFocus(searchFocusNode);
-            }
-          });
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (searchFocusNode.canRequestFocus) {
+            FocusScope.of(ctx).requestFocus(searchFocusNode);
+          }
+        });
 
-          return Container(
-            height: MediaQuery.of(context).size.height * 0.85,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              children: [
-                // Drag handle
-                Container(
-                  margin: const EdgeInsets.only(top: 14),
-                  width: 42,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+        return Container(
+          height: MediaQuery.of(context).size.height * 0.85,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              // Drag handle
+              Container(
+                margin: const EdgeInsets.only(top: 14),
+                width: 42,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(height: 20),
-
-                Text(
-                  "Select $label City",
-                  style: GoogleFonts.montserrat(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF6A1B9A),
-                  ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                "Select $label City",
+                style: GoogleFonts.montserrat(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF6A1B9A),
                 ),
-                const SizedBox(height: 20),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: GooglePlaceAutoCompleteTextField(
-                    focusNode: searchFocusNode,
-                    // autofocus: true, // ✅ this is the key
-                    textEditingController: tempController,
-
-                    googleAPIKey:
-                        "AIzaSyAVaPMPGqeahxVzZbpEJGbGkiW0RNMzIEM", // ← Replace with your real key
-                    inputDecoration: legacy.InputDecoration(
-                      hintText: "Search city, e.g. Ranchi, Jamshedpur...",
-                      border: legacy.OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                      filled: true,
-                      fillColor: Colors.grey[100],
-                      prefixIcon:
-                          const Icon(Icons.search, color: Color(0xFF6A1B9A)),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
+              ),
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: GooglePlaceAutoCompleteTextField(
+                  focusNode: searchFocusNode,
+                  textEditingController: tempController,
+                  googleAPIKey: "AIzaSyAVaPMPGqeahxVzZbpEJGbGkiW0RNMzIEM",
+                  inputDecoration: InputDecoration(
+                    hintText: "Search city, e.g. Ranchi, Jamshedpur...",
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
                     ),
-                    debounceTime: 600,
-                    countries: const ["in"], // Restrict to India
-                    isLatLngRequired:
-                        true, // Get lat/lng if needed for distance calc later
-                    getPlaceDetailWithLatLng: (Prediction prediction) async {
-                      final placeId = prediction.placeId;
-                      if (placeId == null) return;
+                    filled: true,
+                    fillColor: Colors.grey[100],
+                    prefixIcon:
+                    const Icon(Icons.search, color: Color(0xFF6A1B9A)),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                  debounceTime: 600,
+                  countries: const ["in"],
+                  isLatLngRequired: true,
+                  getPlaceDetailWithLatLng: (Prediction prediction) async {
+                    final placeId = prediction.placeId;
+                    if (placeId == null) return;
 
-                      final details = await getPlaceDetails(
-                          placeId, "AIzaSyAVaPMPGqeahxVzZbpEJGbGkiW0RNMzIEM");
+                    final details = await getPlaceDetails(
+                      placeId,
+                      "AIzaSyAVaPMPGqeahxVzZbpEJGbGkiW0RNMzIEM",
+                    );
 
-                      if (details != null) {
-                        String city = '';
-                        String state = '';
-                        String fullAddress = details['formatted_address'] ??
-                            prediction.description ??
-                            '';
+                    if (details != null) {
+                      String city = '';
+                      String state = '';
+                      String fullAddress = details['formatted_address'] ??
+                          prediction.description ??
+                          '';
 
-                        // Parse address_components
-                        final components =
-                            details['address_components'] as List<dynamic>? ??
+                      final components =
+                          details['address_components'] as List<dynamic>? ?? [];
+                      for (final comp in components) {
+                        final types =
+                            (comp['types'] as List<dynamic>?)?.cast<String>() ??
                                 [];
-                        for (final comp in components) {
-                          final types = (comp['types'] as List<dynamic>?)
-                                  ?.cast<String>() ??
-                              [];
-                          final name = comp['long_name'] as String? ?? '';
+                        final name = comp['long_name'] as String? ?? '';
 
-                          if (types.contains('locality')) {
-                            city = name;
-                          } else if (types
-                              .contains('administrative_area_level_1')) {
-                            state = name;
-                          }
+                        if (types.contains('locality')) {
+                          city = name;
+                        } else if (types
+                            .contains('administrative_area_level_1')) {
+                          state = name;
                         }
-
-                        // Fallbacks
-                        city = city.isNotEmpty
-                            ? city
-                            : _extractCityName(prediction.description ?? '');
-                        state = state.isNotEmpty
-                            ? state
-                            : _extractStateName(prediction.description ?? '');
-
-                        textController.text = city;
-                        // c.city.value = city;
-                        // c.state.value = state;
-                        // c.fullAddress.value = fullAddress;
-
-                        tempController.text = fullAddress;
-
-                        // You also have lat/lng already from prediction if needed
-                      } else {
-                        // Fallback to parsing if API call fails
-                        textController.text =
-                            _extractCityName(prediction.description ?? '');
-                        tempController.text = prediction.description ?? '';
                       }
 
-                      Navigator.pop(ctx);
-                    },
-                    itemClick: (Prediction prediction) {
-                      // Optional: pre-fill on tap (but we use getPlaceDetailWithLatLng mainly)
+                      city = city.isNotEmpty
+                          ? city
+                          : _extractCityName(prediction.description ?? '');
+                      state = state.isNotEmpty
+                          ? state
+                          : _extractStateName(prediction.description ?? '');
+
+                      textController.text = city;
+                      tempController.text = fullAddress;
+                    } else {
+                      textController.text =
+                          _extractCityName(prediction.description ?? '');
                       tempController.text = prediction.description ?? '';
-                      tempController.selection = TextSelection.fromPosition(
-                        TextPosition(offset: tempController.text.length),
-                      );
-                    },
-                    seperatedBuilder: const Divider(),
-                    isCrossBtnShown: true,
-                  ),
+                    }
+
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  itemClick: (Prediction prediction) {
+                    tempController.text = prediction.description ?? '';
+                    tempController.selection = TextSelection.fromPosition(
+                      TextPosition(offset: tempController.text.length),
+                    );
+                  },
+                  seperatedBuilder: const Divider(),
+                  isCrossBtnShown: true,
                 ),
-
-                const SizedBox(height: 16),
-
-                // Optional: Show recent/ popular cities if no input yet
-                // You can add ListView of favorites here if desired
-              ],
-            ),
-          );
-        });
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<Map<String, dynamic>?> getPlaceDetails(
-      String placeId, String apiKey) async {
+      String placeId,
+      String apiKey,
+      ) async {
     final url = Uri.parse(
       'https://maps.googleapis.com/maps/api/place/details/json'
-      '?place_id=$placeId'
-      '&fields=address_components,formatted_address,name,geometry'
-      '&key=$apiKey',
+          '?place_id=$placeId'
+          '&fields=address_components,formatted_address,name,geometry'
+          '&key=$apiKey',
     );
 
     final response = await http.get(url);
@@ -293,7 +278,6 @@ class NewBookingScreen extends StatelessWidget {
   String _extractCityName(String description) {
     final parts = description.split(', ');
     if (parts.length >= 3) {
-      // Ranchi, Jharkhand, India → city = Ranchi, state = Jharkhand
       return parts[0].trim();
     }
     return description;
@@ -302,34 +286,10 @@ class NewBookingScreen extends StatelessWidget {
   String _extractStateName(String description) {
     final parts = description.split(', ');
     if (parts.length >= 3) {
-      // Last but one is usually state in India
       return parts[parts.length - 2].trim();
     }
     return '';
   }
-
-  String _getFullAddress(String description) {
-    return description.trim(); // already the full suggestion
-  }
-
-  // Helper: Clean prediction.description to just city name (common in Indian context)
-  // String _extractCityName(String fullDescription) {
-  //   final desc = fullDescription ?? "";
-  //   final parts = desc.split(', ');
-
-  //   if (parts.length >= 3) {
-  //     return parts[parts.length - 3].trim();
-  //   }
-
-  //   // final parts = fullDescription.split(', ');
-
-  //   // if (parts.length >= 3) {
-  //   //   // Often: "Ranchi, Jharkhand, India" → take first meaningful part
-  //   //   return parts[0]
-  //   //       .trim(); // or parts[parts.length - 3] for city in longer strings
-  //   // }
-  //   return fullDescription;
-  // }
 
   @override
   Widget build(BuildContext context) {
@@ -337,7 +297,6 @@ class NewBookingScreen extends StatelessWidget {
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      // appBar: const AppHeader(showBackButton: false),
       appBar: AppBar(
         title: Text(
           "Post New Booking",
@@ -358,20 +317,11 @@ class NewBookingScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Text(
-            //   'Create New Booking',
-            //   style: GoogleFonts.montserrat(
-            //     fontSize: 24,
-            //     fontWeight: FontWeight.bold,
-            //   ),
-            // ),
             const SizedBox(height: 30),
 
             // Trip Type
-            // _buildLabel('Trip Type'),
-            // const SizedBox(height: 12),
             Obx(
-              () => Row(
+                  () => Row(
                 children: [
                   Expanded(
                     child: ElevatedButton(
@@ -438,35 +388,45 @@ class NewBookingScreen extends StatelessWidget {
             _buildLabel('Select Car Type'),
             const SizedBox(height: 8),
             Obx(
-              () => DropdownButtonFormField2<String>(
-                valueListenable: ValueNotifier(c.selectedCar.value),
+                  () => DropdownButtonFormField2<String>(
+                valueListenable: ValueNotifier<String?>(
+                  c.selectedCar.value.isEmpty ? null : c.selectedCar.value,
+                ),
                 isExpanded: true,
-                decoration: _inputDecoration(hint: 'Select car type', isFloating: false),
-                items: [
+                decoration: _inputDecoration(
+                  hint: 'Select car type',
+                  isFloating: false,
+                ),
+                dropdownStyleData: DropdownStyleData(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                items: const [
                   'Sedan',
                   'Ertiga / SUV',
                   'Innova / Crysta',
                   'FORCE Traveller',
                   'Goods Vehicle',
-                  // 'Sedan',
-                  // 'Hatchback',
-                  // 'Ertiga',
-                  // 'SUV',
-                  // 'INNOVA',
-                  // 'INNOVA CRYSTA',
-                  // 'FORCE Traveller'
                 ]
                     .map(
-                      (car) => DropdownItem(value: car, child: Text(car)),
-                    )
+                      (car) => DropdownItem<String>(
+                    value: car,
+                    child: Text(car),
+                  ),
+                )
                     .toList(),
-                onChanged: (v) => c.selectedCar.value = v!,
+                onChanged: (v) {
+                  if (v != null) {
+                    c.selectedCar.value = v;
+                  }
+                },
               ),
             ),
             const SizedBox(height: 30),
 
             // FROM (Full Width)
-
             const SizedBox(height: 8),
             _CityFieldFull(
               label: 'Pickup',
@@ -488,26 +448,25 @@ class NewBookingScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _DateField(controller: c, context: context),
+                  child: _DateField(controller: c),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: _TimeField(controller: c, context: context),
+                  child: _TimeField(controller: c),
                 ),
               ],
             ),
             const SizedBox(height: 30),
-            // ====================== PRICE SECTION ======================
-            // _buildLabel('Price'),
-            // const SizedBox(height: 16),
 
             // Price Input Field
             TextFormField(
               controller: c.priceController,
               keyboardType: TextInputType.number,
-              decoration: _inputDecorationNormal(hint: 'Enter price (₹)', isFloating: true),
+              decoration: _inputDecoration(
+                hint: 'Enter price (₹)',
+                isFloating: true,
+              ),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-
             ),
 
             const SizedBox(height: 16),
@@ -517,7 +476,6 @@ class NewBookingScreen extends StatelessWidget {
                   () => Row(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  // Fixed
                   Expanded(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.start,
@@ -530,18 +488,18 @@ class NewBookingScreen extends StatelessWidget {
                           },
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Fixed',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
+                        const Flexible(
+                          child: Text(
+                            'Fixed',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-
-                  // Negotiable
                   Expanded(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.start,
@@ -554,11 +512,13 @@ class NewBookingScreen extends StatelessWidget {
                           },
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Negotiable',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
+                        const Flexible(
+                          child: Text(
+                            'Negotiable',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -568,28 +528,24 @@ class NewBookingScreen extends StatelessWidget {
               ),
             ),
 
-
-
             const SizedBox(height: 14),
 
-
             // Remarks
-            // _buildLabel('Remarks (Optional)'),
-            // const SizedBox(height: 8),
             TextFormField(
               controller: c.remarksController,
               maxLines: 4,
-              decoration: _inputDecorationNormal(hint: 'Enter Message...', isFloating: true),
-
+              decoration: _inputDecoration(
+                hint: 'Enter Message...',
+                isFloating: true,
+              ),
             ),
             const SizedBox(height: 30),
-
 
             // Carrier
             _buildLabel('Carrier'),
             const SizedBox(height: 8),
             Obx(
-              () => Row(
+                  () => Row(
                 children: [
                   _RadioOption(
                     title: 'No',
@@ -609,17 +565,13 @@ class NewBookingScreen extends StatelessWidget {
             ),
             const SizedBox(height: 30),
 
-
-
-            // Contact Method - Icons Only
-            // Get Contacted Via — ONLY ICON + CHECKBOX, NOTHING ELSE
+            // Get Contacted Via
             _buildLabel('Get Contacted Via'),
             const SizedBox(height: 20),
             Obx(
-              () => Row(
+                  () => Row(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  // WhatsApp
                   Row(
                     children: [
                       Checkbox(
@@ -636,10 +588,7 @@ class NewBookingScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-
                   const SizedBox(width: 50),
-
-                  // Phone
                   Row(
                     children: [
                       Checkbox(
@@ -661,11 +610,12 @@ class NewBookingScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: 40),
+
             // Submit Button
             SizedBox(
               width: double.infinity,
               child: Obx(
-                () => ElevatedButton(
+                    () => ElevatedButton(
                   onPressed: c.isSubmitting.value ? null : c.submitBooking,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF6A1B9A),
@@ -677,33 +627,33 @@ class NewBookingScreen extends StatelessWidget {
                   ),
                   child: c.isSubmitting.value
                       ? const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(width: 16),
-                            Text(
-                              "Submitting...",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 17,
-                              ),
-                            ),
-                          ],
-                        )
-                      : const Text(
-                          "Submit Booking",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
                         ),
+                      ),
+                      SizedBox(width: 16),
+                      Text(
+                        "Submitting...",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ],
+                  )
+                      : const Text(
+                    "Submit Booking",
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -715,65 +665,42 @@ class NewBookingScreen extends StatelessWidget {
   }
 
   Widget _buildLabel(String text) => Text(
-        text,
-        style: GoogleFonts.poppins(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: const Color(0xFF1A1A1A),
-        ),
-      );
+    text,
+    style: GoogleFonts.poppins(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: const Color(0xFF1A1A1A),
+    ),
+  );
 
-  legacy.InputDecoration _inputDecoration({required String hint, bool isFloating =false}) => legacy.InputDecoration(
+  InputDecoration _inputDecoration({
+    required String hint,
+    bool isFloating = false,
+  }) =>
+      InputDecoration(
         hintText: hint,
         labelText: hint,
         filled: true,
         fillColor: Colors.white,
-
-    floatingLabelBehavior: isFloating ? legacy.FloatingLabelBehavior.always: legacy.FloatingLabelBehavior.never, // always float
-
-    contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-        border: legacy.OutlineInputBorder(
+        floatingLabelBehavior: isFloating
+            ? FloatingLabelBehavior.always
+            : FloatingLabelBehavior.never,
+        contentPadding:
+        const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: Colors.grey.shade300),
         ),
-        enabledBorder: legacy.OutlineInputBorder(
+        enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: Colors.grey.shade300),
         ),
-        focusedBorder: legacy.OutlineInputBorder(
+        focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFF8E24AA), width: 2),
         ),
       );
 }
-
-
-InputDecoration _inputDecorationNormal({required String hint, bool isFloating =false}) => InputDecoration(
-  hintText: hint,
-  labelText: hint,
-  filled: true,
-  fillColor: Colors.white,
-
-  floatingLabelBehavior: isFloating ? FloatingLabelBehavior.always: FloatingLabelBehavior.never, // always float
-
-  contentPadding:
-  const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
-    borderSide: BorderSide(color: Colors.grey.shade300),
-  ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
-    borderSide: BorderSide(color: Colors.grey.shade300),
-  ),
-  focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
-    borderSide: const BorderSide(color: Color(0xFF8E24AA), width: 2),
-  ),
-);
-
-
 
 // Full Width City Field (From/To)
 class _CityFieldFull extends StatelessWidget {
@@ -795,10 +722,13 @@ class _CityFieldFull extends StatelessWidget {
         Row(
           children: [
             Text(
-              label+" Location",
-              style: GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
+              "$label Location",
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            Icon(Icons.star_outline, color: Colors.red, size: 18,),
+            const Icon(Icons.star_outline, color: Colors.red, size: 18),
           ],
         ),
         const SizedBox(height: 8),
@@ -812,7 +742,7 @@ class _CityFieldFull extends StatelessWidget {
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color: Colors.black87,
-            ), // Always bold
+            ),
             decoration: InputDecoration(
               hintText: "Enter $label location",
               hintStyle: TextStyle(color: Colors.grey.shade500),
@@ -847,11 +777,9 @@ class _CityFieldFull extends StatelessWidget {
   }
 }
 
-// Date & Time Fields (unchanged)
 class _DateField extends StatelessWidget {
   final NewBookingController controller;
-  final BuildContext context;
-  const _DateField({required this.controller, required this.context});
+  const _DateField({required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -868,14 +796,15 @@ class _DateField extends StatelessWidget {
                 color: Color(0xFF1A1A1A),
               ),
             ),
-            Icon(Icons.star_outline, color: Colors.red, size: 18,),
+            Icon(Icons.star_outline, color: Colors.red, size: 18),
           ],
         ),
         const SizedBox(height: 8),
         InkWell(
           onTap: () => controller.pickDate(context),
+          borderRadius: BorderRadius.circular(12),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -885,20 +814,21 @@ class _DateField extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.calendar_today,
-                  size: 20,
+                  size: 18,
                   color: Color(0xFF6A1B9A),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Obx(
-                    () => Text(
+                        () => Text(
                       controller.selectedDate.value != null
-                          ? DateFormat(
-                              'dd MMM yyyy',
-                            ).format(controller.selectedDate.value!)
+                          ? DateFormat('dd MMM yyyy')
+                          .format(controller.selectedDate.value!)
                           : 'Select date',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         color: Colors.black87,
                       ),
                     ),
@@ -915,17 +845,16 @@ class _DateField extends StatelessWidget {
 
 class _TimeField extends StatelessWidget {
   final NewBookingController controller;
-  final BuildContext context;
-  const _TimeField({required this.controller, required this.context});
+  const _TimeField({required this.controller});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        const Row(
           children: [
-            const Text(
+            Text(
               'Pickup Time',
               style: TextStyle(
                 fontSize: 14,
@@ -933,14 +862,15 @@ class _TimeField extends StatelessWidget {
                 color: Color(0xFF1A1A1A),
               ),
             ),
-            Icon(Icons.star_outline, color: Colors.red, size: 18,),
+            Icon(Icons.star_outline, color: Colors.red, size: 18),
           ],
         ),
         const SizedBox(height: 8),
         InkWell(
           onTap: () => controller.pickTime(context),
+          borderRadius: BorderRadius.circular(12),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -950,15 +880,22 @@ class _TimeField extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.access_time,
-                  size: 20,
+                  size: 18,
                   color: Color(0xFF6A1B9A),
                 ),
-                const SizedBox(width: 12),
-                Obx(
-                  () => Text(
-                    controller.selectedTime.value?.format(context) ??
-                        'Select time',
-                    style: const TextStyle(fontSize: 16, color: Colors.black87),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Obx(
+                        () => Text(
+                      controller.selectedTime.value?.format(context) ??
+                          'Select time',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: Colors.black87,
+                      ),
+                    ),
                   ),
                 ),
               ],

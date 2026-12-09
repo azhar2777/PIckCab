@@ -1,5 +1,4 @@
 import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_rating/flutter_rating.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -10,8 +9,8 @@ import 'package:google_places_flutter/model/prediction.dart';
 import 'package:pickcab_partner/home/BannerSlider.dart';
 import '../../includes/header.dart';
 import '../Booking_details/booking_details_screen.dart';
-import '../const/const.dart';
-import '../profile/other_user_profile_screen.dart';
+// import '../const/const.dart';
+// import '../profile/other_user_profile_screen.dart';
 import 'home_controller.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -419,14 +418,16 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-
   Widget _buildBookingCardNew(Map<String, dynamic> booking,
       HomeController controller, String itemType, int index) {
     final bool isTwoWay = (booking['isTwoWay'] as bool?) ?? false;
+    final bool showChat = controller.loggedinUserId.value.toString() !=
+        booking['user_id']?.toString();
     bool isBooked = (booking['status']?.toString() ?? "") == "0";
     if (booking['mark_booked'].toString() == "1") {
       isBooked = true;
     }
+
     // isBooked = index == 0;
 
     print(
@@ -438,6 +439,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final bool isExpired = itemType == "booking"
         ? controller.isBookingExpired(booking)
         : controller.isFreeBookingExpired(booking);
+
+    if (isExpired) {
+      print(
+          "isExpired $isExpired - ${booking['id']} Booking ${booking.toString()}");
+    }
 
     final int carrier =
         int.tryParse(booking['carrier']?.toString() ?? "0") ?? 0;
@@ -727,7 +733,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           decoration: BoxDecoration(
                             color: isExpired
                                 ? Colors.grey
-                            // : const Color(0xFF6A1B9A),
+                                // : const Color(0xFF6A1B9A),
                                 : const Color(0xFFFCF1D3),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
@@ -764,7 +770,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Stack(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3),
                   child: Column(
                     children: [
                       // Car Type and Rate/Free In
@@ -847,7 +854,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               // ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8,),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 8,
+                              ),
                               decoration: BoxDecoration(
                                 color: Color(0x66F4F5FB),
                                 borderRadius: BorderRadius.circular(8),
@@ -886,7 +896,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.black.withOpacity(0.07),
+                                            color:
+                                                Colors.black.withOpacity(0.07),
                                             blurRadius: 12,
                                             offset: const Offset(0, 5),
                                           ),
@@ -909,7 +920,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
                                         StarRating(
                                           mainAxisAlignment:
@@ -944,14 +956,17 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: Color(0x336A1B9A),
-                                            borderRadius: BorderRadius.circular(50),
+                                            borderRadius:
+                                                BorderRadius.circular(50),
                                           ),
                                           child: Text(
-                                            booking['user_city'].toString().isEmpty
+                                            booking['user_city']
+                                                    .toString()
+                                                    .isEmpty
                                                 ? 'N/A'
                                                 : booking['user_city']
-                                                .toString()
-                                                .trim(),
+                                                    .toString()
+                                                    .trim(),
                                             style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.normal,
@@ -967,35 +982,37 @@ class _HomeScreenState extends State<HomeScreen> {
                                     width: 10,
                                   ),
                                   if (isVerified)
-                                  Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Color(0XFFE2F0D9),
-                                      borderRadius: BorderRadius.circular(30),
-                                      // border: Border.all(
-                                      //     color: const Color.fromARGB(166, 29, 178, 3)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.verified,
-                                          size: 18,
-                                          color: Color(0XFF2A6310),
-                                        ),
-                                        Text(
-                                          "Verified",
-                                          style: TextStyle(
+                                    Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Color(0XFFE2F0D9),
+                                        borderRadius: BorderRadius.circular(30),
+                                        // border: Border.all(
+                                        //     color: const Color.fromARGB(166, 29, 178, 3)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.verified,
+                                            size: 18,
                                             color: Color(0XFF2A6310),
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
                                           ),
-                                        )
-                                      ],
-                                    ),
-                                  ) else Container(),
+                                          Text(
+                                            "Verified",
+                                            style: TextStyle(
+                                              color: Color(0XFF2A6310),
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          )
+                                        ],
+                                      ),
+                                    )
+                                  else
+                                    Container(),
                                   // Column(
                                   //   crossAxisAlignment: CrossAxisAlignment.start,
                                   //   children: [
@@ -1034,8 +1051,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                // Chat button
-                                if (isProfileCompleted) ...[
+                                // // Chat button
+                                if (isProfileCompleted && showChat) ...[
                                   Expanded(
                                     child: _actionButton(
                                       Icons.chat,

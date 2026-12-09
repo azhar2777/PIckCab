@@ -374,10 +374,10 @@ class _AppHeaderState extends State<AppHeader> {
     print("navigateToProfile");
 
     final controller = Get.find<DashboardController>();
-    controller.selectedIndex.value = 3;
-    // if (mounted) {
-    //   Get.to(() => const ProfileScreen(), transition: Transition.fadeIn);
-    // }
+    // controller.selectedIndex.value = 3;
+    if (mounted) {
+      Get.to(() => const ProfileScreen(), transition: Transition.fadeIn);
+    }
     print("Header fetchUserProfile");
     controller.fetchUserProfile();
 

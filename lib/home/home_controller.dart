@@ -42,9 +42,13 @@ class HomeController extends GetxController {
   final Rx<Map<String, dynamic>?> selectedBooking =
       Rx<Map<String, dynamic>?>(null);
 
-  // Auto-removal timers
+  // // Auto-removal timers
+  // Timer? _cleanupTimer;
+  // final Map<String, Timer> _pendingRemovalTimers = {};
+
   Timer? _cleanupTimer;
-  final Map<String, Timer> _pendingRemovalTimers = {};
+  bool _isCleanupRunning = false;
+  bool _removedBookingsLoaded = false;
 
   // Track removed bookings to prevent them from reappearing
   final Set<String> _removedBookingIds = <String>{};
@@ -62,12 +66,21 @@ class HomeController extends GetxController {
 
   final RxDouble slideheight = 5.0.obs;
 
+  final RxString loggedinUserId = ''.obs;
+
+  // @override
+  // void onInit() {
+  //   super.onInit();
+  //   fetchIndianCities();
+  //   _startAutoCleanupTimer();
+  //   _loadRemovedBookings(); // Load previously removed bookings
+  // }
+
   @override
   void onInit() {
     super.onInit();
     fetchIndianCities();
     _startAutoCleanupTimer();
-    _loadRemovedBookings(); // Load previously removed bookings
   }
 
   @override
@@ -76,6 +89,13 @@ class HomeController extends GetxController {
     NotificationService.updateTokenAfterLogin();
     callAllFunctions();
     getBanners();
+  }
+
+  Future<void> _saveQueue = Future<void>.value();
+
+  Future<void> _queueSaveRemovedBookings() {
+    _saveQueue = _saveQueue.then((_) => _saveRemovedBookings());
+    return _saveQueue;
   }
 
   Future<void> getBanners() async {
@@ -91,20 +111,19 @@ class HomeController extends GetxController {
         final data = jsonDecode(response.body);
 
         debugPrint('getBanners');
-        debugPrint(response.body);
+        // debugPrint(response.body);
 
         if (data["status"] == true) {
           Slides slideData = Slides.fromJson(data);
           slides.value = slideData.bannerData!;
 
-          if (slides.value.length > 0) {
+          if (slideData.bannerData!.isNotEmpty) {
             slideheight.value = 150.0;
           }
         }
       }
     } catch (e) {
-      print("error in banner api");
-      print(e);
+      debugPrint("error in banner api $e");
     }
   }
 
@@ -117,19 +136,19 @@ class HomeController extends GetxController {
       return;
     }
 
-    if(reportMessage.text.toString().trim().isEmpty){
+    if (reportMessage.text.toString().trim().isEmpty) {
       Get.snackbar('Error', 'Please enter a message',
           backgroundColor: Colors.red.shade100, colorText: Colors.red.shade900);
       return;
     }
-    if(reportMessage.text.toString().trim().length < 50){
+    if (reportMessage.text.toString().trim().length < 50) {
       Get.snackbar('Error', 'Message should be at least 50 characters long.',
           backgroundColor: Colors.red.shade100, colorText: Colors.red.shade900);
       return;
     }
 
-    print("selected bookings ");
-    print(selectedBooking.value);
+    debugPrint("selected bookings ");
+    debugPrint('${selectedBooking.value}');
     try {
       var request = http.MultipartRequest(
         'POST',
@@ -137,19 +156,19 @@ class HomeController extends GetxController {
       );
       request.fields.addAll({
         'reporter_id': userId.toString(),
-        'booking_id': selectedBooking?.value?['id'],
-        'booking_user_id': selectedBooking?.value?['user_id'],
+        'booking_id': selectedBooking.value?['id'],
+        'booking_user_id': selectedBooking.value?['user_id'],
         'report_type': selectedReason.value,
         'message': reportMessage.text.toString().trim()
       });
 
-      print(request.fields);
+      // debugPrint(request.fields);
       Get.back();
       final response = await request.send();
       if (response.statusCode == 200) {
         final body = await response.stream.bytesToString();
         final json = jsonDecode(body);
-        print(json);
+        debugPrint(json);
 
         if (json['status'] == true) {
           Get.snackbar(
@@ -204,9 +223,9 @@ class HomeController extends GetxController {
       await prefs.remove('app_name');
 
       await prefs.clear();
-      print("Logged out successfully $userId");
+      debugPrint("Logged out successfully $userId");
     } catch (e) {
-      print("logoutUser error: $e");
+      debugPrint("logoutUser error: $e");
     }
   }
 
@@ -215,12 +234,13 @@ class HomeController extends GetxController {
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString("user_id");
 
-      print(userId);
+      debugPrint(userId);
 
       if (userId == null || userId == "0") {
         Get.offAll(() => LoginScreen());
         return;
       }
+      loggedinUserId.value = userId;
 
       final url = Uri.parse("$appurl/user_details?user_id=$userId");
       final response = await http.get(url);
@@ -230,9 +250,9 @@ class HomeController extends GetxController {
         if (json["status"] == true) {
           final data = json["user_data"];
 
-          print(data);
+          // debugPrint(data);
 
-          print("Helloooooooo ${data["is_active"].toString()}");
+          // print("Helloooooooo ${data["is_active"].toString()}");
           final newAlertStatus = data["alert_status"].toString() == "1";
           enableNotification.value = newAlertStatus;
 
@@ -257,29 +277,39 @@ class HomeController extends GetxController {
         throw Exception("Server error: ${response.statusCode}");
       }
     } catch (e) {
-      print("Profile fetch error: $e");
+      debugPrint("Profile fetch error: $e");
     } finally {}
   }
 
-  void callAllFunctions() async {
+  Future<void> callAllFunctions() async {
     try {
       isApiCalled.value = false;
+
+      await _loadRemovedBookings();
+
       await fetchUserProfile();
       await fetchAvailableBookings();
-      fetchAvailablefreeBookings();
+      await fetchAvailablefreeBookings();
+
+      // Keep the rest of your existing code here.
     } catch (e) {
-      debugPrint("callAllFunctions error: $e");
-    } finally {
-      isApiCalled.value = true;
+      debugPrint('callAllFunctions error: $e');
     }
   }
 
   @override
   void onClose() {
-    _cleanupTimer?.cancel();
-    _cancelAllPendingRemovalTimers();
-    _saveRemovedBookings(); // Save removed bookings before closing
+    onCloseScreen();
     super.onClose();
+  }
+
+  Future<void> onCloseScreen() async {
+    _cleanupTimer?.cancel();
+    try {
+      await _queueSaveRemovedBookings(); // Best-effort final save
+    } finally {
+      reportMessage.dispose();
+    }
   }
 
   // ==================== PERSISTENCE METHODS ====================
@@ -287,6 +317,7 @@ class HomeController extends GetxController {
   /// Load removed bookings from SharedPreferences
   Future<void> _loadRemovedBookings() async {
     try {
+      // _removedBookingsLoaded = true;
       final prefs = await SharedPreferences.getInstance();
 
       // Load regular removed bookings
@@ -318,6 +349,8 @@ class HomeController extends GetxController {
           "📦 Loaded ${_removedBookingIds.length} removed bookings and ${_removedFreeBookingIds.length} removed free bookings");
     } catch (e) {
       debugPrint("❌ Error loading removed bookings: $e");
+    } finally {
+      _removedBookingsLoaded = true;
     }
   }
 
@@ -329,7 +362,8 @@ class HomeController extends GetxController {
       // Clean up old entries (older than 24 hours)
       final now = DateTime.now();
       _removedBookingsExpiry.removeWhere((key, expiryTime) {
-        if (now.difference(expiryTime).inHours > 24) {
+        // if (now.difference(expiryTime).inHours > 24) {
+        if (now.isAfter(expiryTime)) {
           _removedBookingIds.remove(key);
           _removedFreeBookingIds.remove(key);
           return true;
@@ -359,7 +393,27 @@ class HomeController extends GetxController {
     }
   }
 
-  /// Mark a booking as permanently removed
+  // Mark a booking as permanently removed
+  void _markAsRemoved(
+    String bookingId,
+    bool isFreeBooking, {
+    bool save = true,
+  }) {
+    if (isFreeBooking) {
+      _removedFreeBookingIds.add(bookingId);
+    } else {
+      _removedBookingIds.add(bookingId);
+    }
+
+    _removedBookingsExpiry[bookingId] =
+        DateTime.now().add(const Duration(hours: 24));
+
+    if (save) {
+      _queueSaveRemovedBookings();
+    }
+  }
+
+  /*/// Mark a booking as permanently removed
   void _markAsRemoved(String bookingId, bool isFreeBooking) {
     if (isFreeBooking) {
       _removedFreeBookingIds.add(bookingId);
@@ -369,7 +423,7 @@ class HomeController extends GetxController {
     _removedBookingsExpiry[bookingId] =
         DateTime.now().add(const Duration(hours: 24));
     _saveRemovedBookings(); // Save immediately
-  }
+  }*/
 
   /// Check if a booking was previously removed
   bool _isBookingRemoved(String bookingId, bool isFreeBooking) {
@@ -410,101 +464,139 @@ class HomeController extends GetxController {
     }
 
     if (expiredIds.isNotEmpty) {
-      _saveRemovedBookings();
+      _queueSaveRemovedBookings();
       debugPrint("🧹 Cleaned up ${expiredIds.length} expired removed entries");
     }
   }
 
-  /// Cancel all pending removal timers
-  void _cancelAllPendingRemovalTimers() {
-    for (var timer in _pendingRemovalTimers.values) {
-      timer.cancel();
-    }
-    _pendingRemovalTimers.clear();
-  }
-
   /// Remove expired and booked bookings automatically
   void _removeExpiredAndBookedBookings() {
-    final now = DateTime.now();
-    final List<String> bookingsToRemove = [];
-    final List<String> freeBookingsToRemove = [];
+    if (!_removedBookingsLoaded || _isCleanupRunning) return;
 
-    // Check regular bookings
-    for (var booking in bookings) {
-      // print("bookingItem "+booking['id']);
-      final String bookingId = booking['id'].toString();
+    _isCleanupRunning = true;
 
-      // Skip if already marked as removed
-      if (_isBookingRemoved(bookingId, false)) {
-        bookingsToRemove.add(bookingId);
-        continue;
-      }
+    try {
+      final now = DateTime.now();
 
-      final bool isBooked = (booking['status']?.toString() ?? "") == "0";
+      final Set<String> bookingIdsToRemove = {};
+      final Set<String> freeBookingIdsToRemove = {};
 
-      if (isBooked) {
-        // Get the booking date time and check if 10 minutes have passed
-        final DateTime? removalTime = _getBookingRemovalTime(booking);
-        if (removalTime != null && now.isAfter(removalTime)) {
-          bookingsToRemove.add(bookingId);
-          _markAsRemoved(bookingId, false);
-          debugPrint(
-              "🔄 Auto-removing booked booking ID: $bookingId - Booked at: ${booking['bookingdate_time']}");
+      bool hasNewRemovals = false;
+
+      // REGULAR BOOKINGS
+      for (final booking in bookings) {
+        final String bookingId = booking['id']?.toString() ?? '';
+
+        if (bookingId.isEmpty) continue;
+
+        if (_isBookingRemoved(bookingId, false)) {
+          bookingIdsToRemove.add(bookingId);
+          continue;
+        }
+
+        final bool isBooked = booking['status']?.toString() == '0';
+
+        // RULE 1: bookingdate_time + 120 minutes
+        if (isBooked) {
+          final removalTime = _getBookingRemovalTime(booking);
+
+          if (removalTime != null && !now.isBefore(removalTime)) {
+            bookingIdsToRemove.add(bookingId);
+
+            _markAsRemoved(
+              bookingId,
+              false,
+              save: false,
+            );
+
+            hasNewRemovals = true;
+            continue;
+          }
+        }
+
+        // RULE 2: trip date/time + 40 minutes
+        if (isBookingExpired(booking)) {
+          final removalTime = _getExpiryRemovalTime(booking);
+
+          if (removalTime != null && !now.isBefore(removalTime)) {
+            bookingIdsToRemove.add(bookingId);
+
+            _markAsRemoved(
+              bookingId,
+              false,
+              save: false,
+            );
+
+            hasNewRemovals = true;
+          }
         }
       }
 
-      // For expired bookings (based on trip time)
-      final bool isExpired = isBookingExpired(booking);
-      // print("isExpired ${booking['id']} and $isExpired status");
-      if (isExpired) {
-        final DateTime? removalTime = _getExpiryRemovalTime(booking);
-        // print("removalTime ${booking['id']} and time ${booking['time']} removalTime $removalTime min");
-        if (removalTime != null && now.isAfter(removalTime)) {
-          bookingsToRemove.add(bookingId);
-          _markAsRemoved(bookingId, false);
-          debugPrint(
-              "🔄 Auto-removing expired booking ID: $bookingId - Trip time expired");
+      // FREE BOOKINGS
+      for (final booking in freebookings) {
+        final String bookingId = booking['id']?.toString() ?? '';
+
+        if (bookingId.isEmpty) continue;
+
+        if (_isBookingRemoved(bookingId, true)) {
+          freeBookingIdsToRemove.add(bookingId);
+          continue;
+        }
+
+        final bool isBooked = booking['status']?.toString() == '0';
+
+        final bool isExpired = isFreeBookingExpired(booking);
+
+        if (isBooked || isExpired) {
+          final removalTime = _getRemovalTime(
+            booking,
+            isExpired,
+          );
+
+          if (removalTime != null && !now.isBefore(removalTime)) {
+            freeBookingIdsToRemove.add(bookingId);
+
+            _markAsRemoved(
+              bookingId,
+              true,
+              save: false,
+            );
+
+            hasNewRemovals = true;
+          }
         }
       }
-    }
 
-    // Check free bookings
-    for (var booking in freebookings) {
-      final String bookingId = booking['id'].toString();
-
-      // Skip if already marked as removed
-      if (_isBookingRemoved(bookingId, true)) {
-        freeBookingsToRemove.add(bookingId);
-        continue;
+      // Update each list only once.
+      if (bookingIdsToRemove.isNotEmpty) {
+        bookings.removeWhere(
+          (booking) => bookingIdsToRemove.contains(
+            booking['id']?.toString() ?? '',
+          ),
+        );
       }
 
-      final bool isBooked = (booking['status']?.toString() ?? "") == "0";
-      final bool isExpired = isFreeBookingExpired(booking);
-
-      if (isBooked || isExpired) {
-        final DateTime? removalTime = _getRemovalTime(booking, isExpired);
-        if (removalTime != null && now.isAfter(removalTime)) {
-          freeBookingsToRemove.add(bookingId);
-          _markAsRemoved(bookingId, true);
-          debugPrint(
-              "🔄 Auto-removing free booking ID: $bookingId - ${isExpired ? 'Expired' : 'Booked'}");
-        }
+      if (freeBookingIdsToRemove.isNotEmpty) {
+        freebookings.removeWhere(
+          (booking) => freeBookingIdsToRemove.contains(
+            booking['id']?.toString() ?? '',
+          ),
+        );
       }
-    }
 
-    // Remove identified bookings
-    if (bookingsToRemove.isNotEmpty) {
-      bookings
-          .removeWhere((b) => bookingsToRemove.contains(b['id'].toString()));
-    }
-
-    if (freeBookingsToRemove.isNotEmpty) {
-      freebookings.removeWhere(
-          (b) => freeBookingsToRemove.contains(b['id'].toString()));
+      // Save all removals together.
+      if (hasNewRemovals) {
+        _queueSaveRemovedBookings();
+      }
+    } catch (e, stackTrace) {
+      debugPrint('Booking cleanup error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _isCleanupRunning = false;
     }
   }
 
-  /// Get the removal time for booked bookings based on bookingdate_time + 10 minutes
+  /// Remove booked bookings 120 minutes after bookingdate_time.
   DateTime? _getBookingRemovalTime(Map<String, dynamic> booking) {
     try {
       final String bookingDateTimeStr =
@@ -513,7 +605,7 @@ class HomeController extends GetxController {
       if (bookingDateTimeStr.isNotEmpty && bookingDateTimeStr != 'N/A') {
         // Parse the booking date time (format: "2026-02-11 09:47:10")
         final DateTime bookingDateTime = DateTime.parse(bookingDateTimeStr);
-        // Add 10 minutes for removal delay
+        // Remove booking 120 minutes after bookingdate_time.
         return bookingDateTime.add(const Duration(minutes: 120));
       }
       return null;
@@ -574,82 +666,6 @@ class HomeController extends GetxController {
     } catch (e) {
       debugPrint("❌ Error calculating removal time: $e");
       return null;
-    }
-  }
-
-  /// Schedule removal of a specific booking after delay based on bookingdate_time
-  void scheduleBookingRemoval(
-      String bookingId, String bookingDateTimeStr, bool isFreeBooking) {
-    try {
-      // Parse the booking date time
-      final DateTime bookingDateTime = DateTime.parse(bookingDateTimeStr);
-      final DateTime removalTime =
-          bookingDateTime.add(const Duration(minutes: 120));
-      final now = DateTime.now();
-
-      // Calculate delay until removal
-      final Duration delay = removalTime.difference(now);
-
-      // Cancel any existing timer for this booking
-      if (_pendingRemovalTimers.containsKey(bookingId)) {
-        _pendingRemovalTimers[bookingId]?.cancel();
-      }
-
-      if (delay.isNegative) {
-        // If removal time has already passed, remove immediately
-        if (isFreeBooking) {
-          freebookings.removeWhere((b) => b['id'].toString() == bookingId);
-          _markAsRemoved(bookingId, true);
-          debugPrint(
-              "✅ Free booking $bookingId removed immediately (past removal time)");
-        } else {
-          bookings.removeWhere((b) => b['id'].toString() == bookingId);
-          _markAsRemoved(bookingId, false);
-          debugPrint(
-              "✅ Booking $bookingId removed immediately (past removal time)");
-        }
-      } else {
-        // Schedule removal after delay
-        debugPrint(
-            "⏱️ Scheduling removal for booking $bookingId in ${delay.inMinutes} minutes (at ${removalTime.toString()})");
-
-        _pendingRemovalTimers[bookingId] = Timer(delay, () {
-          if (isFreeBooking) {
-            freebookings.removeWhere((b) => b['id'].toString() == bookingId);
-            _markAsRemoved(bookingId, true);
-            debugPrint(
-                "✅ Free booking $bookingId removed after scheduled delay");
-          } else {
-            bookings.removeWhere((b) => b['id'].toString() == bookingId);
-            _markAsRemoved(bookingId, false);
-            debugPrint("✅ Booking $bookingId removed after scheduled delay");
-          }
-          _pendingRemovalTimers.remove(bookingId);
-        });
-      }
-    } catch (e) {
-      debugPrint("❌ Error scheduling booking removal: $e");
-    }
-  }
-
-  /// Check if a booking is newly booked and schedule removal based on bookingdate_time
-  void checkAndScheduleRemoval(
-      Map<String, dynamic> booking, bool isFreeBooking) {
-    final String bookingId = booking['id'].toString();
-
-    // Skip if already marked as removed
-    if (_isBookingRemoved(bookingId, isFreeBooking)) {
-      return;
-    }
-
-    final bool isBooked = (booking['status']?.toString() ?? "") == "0";
-
-    if (isBooked) {
-      final String bookingDateTimeStr =
-          booking['bookingdate_time']?.toString() ?? '';
-      if (bookingDateTimeStr.isNotEmpty) {
-        scheduleBookingRemoval(bookingId, bookingDateTimeStr, isFreeBooking);
-      }
     }
   }
 
@@ -842,7 +858,10 @@ class HomeController extends GetxController {
 
   // ==================== UI METHODS ====================
 
-  void updateSearch(String value) => searchQuery.value = value;
+  void updateSearch(String value) {
+   searchQuery.value = value;
+   debugPrint("updateSearch value");
+  }
 
   void clearSearch() {
     searchQuery.value = '';
@@ -913,7 +932,7 @@ class HomeController extends GetxController {
       if (response.statusCode == 200) {
         isApiCalled.value = true;
         final data = jsonDecode(response.body);
-        print(data);
+        // print(data);
         if (data["status"] == true && data["available_bookings"] != null) {
           final List items = data["available_bookings"];
 
@@ -930,11 +949,11 @@ class HomeController extends GetxController {
               'send_call': b["send_call"]?.toString() ?? "N/A",
               'send_whatsapp': b["send_whatsapp"]?.toString() ?? "N/A",
               'driver': b["user_name"] ?? "Unknown Driver",
-              'user_name': b["user_name"] ?? "Unknown User",
               'mobile': b["user_mobile"]?.toString() ?? "",
               'user_image': b["user_image"]?.toString() ?? "",
               'user_city': b["city"]?.toString() ?? "",
-              'average_rating': int.tryParse(b["average_rating"]?.toString() ?? '') ?? 0,
+              'average_rating':
+                  int.tryParse(b["average_rating"]?.toString() ?? '') ?? 0,
               'user_unq_id': b["user_unq_id"]?.toString() ?? "",
               'from': b["start_location"] ?? "Unknown",
               'to': b["end_location"] ?? "Unknown",
@@ -943,7 +962,7 @@ class HomeController extends GetxController {
               'status': b["status"]?.toString() ?? "1",
               'mark_booked': b["mark_booked"]?.toString() ?? "1",
               // 'isTwoWay': b["trip_type"] == "two_way",
-              'isTwoWay': Utils.getTripType(b["trip_type"]) =="two_way" ,
+              'isTwoWay': Utils.getTripType(b["trip_type"]) == "two_way",
               'carType': b["car_type"] ?? "Sedan",
               'carrier': b["carrier"]?.toString() ?? "0",
               'price': b["price"]?.toString() ?? "N/A",
@@ -957,7 +976,8 @@ class HomeController extends GetxController {
               'added_on': b["added_on"] ?? DateTime.now().toString(),
               'bookingdate_time': b["bookingdate_time"]?.toString() ?? "",
               'is_quick': int.tryParse(b["is_quick"]?.toString() ?? '') ?? 0,
-              'is_profile_completed': int.tryParse(b["is_profile_completed"]?.toString() ?? '0'),
+              'is_profile_completed':
+                  int.tryParse(b["is_profile_completed"]?.toString() ?? '0'),
             };
           }).toList();
 
@@ -972,15 +992,15 @@ class HomeController extends GetxController {
 
           bookings.assignAll(filteredParsed);
 
-          // Check each booking for scheduled removal based on bookingdate_time
-          for (var booking in bookings) {
-            checkAndScheduleRemoval(booking, false);
-          }
+          // // Check each booking for scheduled removal based on bookingdate_time
+          // for (var booking in bookings) {
+          //   checkAndScheduleRemoval(booking, false);
+          // }
 
           // Run initial cleanup
           _removeExpiredAndBookedBookings();
 
-          print("bookings");
+          debugPrint("bookings");
           // print(bookings.toJson());
           debugPrint(
               "📊 Loaded ${bookings.length} bookings (filtered out ${parsed.length - filteredParsed.length} removed)");
@@ -1015,10 +1035,9 @@ class HomeController extends GetxController {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
 
-
         if (data["status"] == true && data["available_free_bookings"] != null) {
           final List items = data["available_free_bookings"];
-          print("available_free_bookingswwwwwww ${items}");
+          // print("available_free_bookingswwwwwww ${items}");
           final now = DateTime.now();
 
           final parsed = items.map<Map<String, dynamic>>((item) {
@@ -1063,11 +1082,10 @@ class HomeController extends GetxController {
               }
             }
 
-
-            final bool isTwoWay = b["end_time"] != null &&
-                b["end_time"].toString().trim().isNotEmpty &&
-                b["end_time"].toString().split(" ")[0] !=
-                    b["start_time"]?.toString().split(" ")[0];
+            // final bool isTwoWay = b["end_time"] != null &&
+            //     b["end_time"].toString().trim().isNotEmpty &&
+            //     b["end_time"].toString().split(" ")[0] !=
+            //         b["start_time"]?.toString().split(" ")[0];
 
             return {
               'id': b["id"].toString(),
@@ -1082,10 +1100,10 @@ class HomeController extends GetxController {
               'time': timeDisplay,
               'endTimeStr': b["end_time"]?.toString() ?? "N/A",
               'startTimeparsed': b["start_time"]?.toString() != null
-                  ? '${formatEndtDateTime(b["start_time"])}'
+                  ? formatEndtDateTime(b["start_time"])
                   : 'N/A',
               'endTimeparsed': b["end_time"]?.toString() != null
-                  ? '${formatEndtDateTime(b["end_time"])}'
+                  ? formatEndtDateTime(b["end_time"])
                   : 'N/A',
               'status': b["status"]?.toString() ?? "1",
               // 'isTwoWay': isTwoWay,
@@ -1102,13 +1120,11 @@ class HomeController extends GetxController {
                   b["dl_verified"]?.toString() == "2",
               'user_image': b["user_image"] ?? "",
               'is_quick': int.tryParse(b["is_quick"]?.toString() ?? '') ?? 0,
-              'is_profile_completed': int.tryParse(b["is_profile_completed"]?.toString() ?? '0'),
-              'average_rating': int.tryParse(b["average_rating"]?.toString() ?? '') ?? 0
+              'is_profile_completed':
+                  int.tryParse(b["is_profile_completed"]?.toString() ?? '0'),
+              'average_rating':
+                  int.tryParse(b["average_rating"]?.toString() ?? '') ?? 0
             };
-
-
-
-
           }).toList();
 
           parsed.sort((a, b) =>
@@ -1121,10 +1137,10 @@ class HomeController extends GetxController {
 
           freebookings.assignAll(filteredParsed);
 
-          // Check each free booking for scheduled removal
-          for (var booking in freebookings) {
-            checkAndScheduleRemoval(booking, true);
-          }
+          // // Check each free booking for scheduled removal
+          // for (var booking in freebookings) {
+          //   checkAndScheduleRemoval(booking, true);
+          // }
 
           // Run initial cleanup
           _removeExpiredAndBookedBookings();
@@ -1179,8 +1195,8 @@ class HomeController extends GetxController {
       var postData = {
         'booking_id': bookingId,
       };
-      print("$appurl/update_call_count");
-      print("postData $postData ");
+      debugPrint("$appurl/update_call_count");
+      debugPrint("postData $postData ");
       final response = await http.post(
         Uri.parse("$appurl/update_call_count"),
         headers: {"Content-Type": "application/x-www-form-urlencoded"},
@@ -1188,14 +1204,14 @@ class HomeController extends GetxController {
       );
 
       final json = jsonDecode(response.body);
-      print(json);
+      debugPrint(json);
     } catch (e) {
       debugPrint("error while getting booking details : $e");
     }
   }
 
   Future<void> makePhoneCall(String phone, String bookingId) async {
-    print("bookingId $bookingId");
+    debugPrint("bookingId $bookingId");
     updateCallerCount(bookingId);
     final cleaned = phone.replaceAll(RegExp(r'\D'), '');
     if (cleaned.isEmpty) return;
@@ -1205,15 +1221,15 @@ class HomeController extends GetxController {
 
   void openChat(Map<String, dynamic> booking) {
     // ChatScreen(bookingId: "23507", userUniqueId: "898", userName:'John Cena'),
-    print('openChat');
-    print(booking);
+    debugPrint('openChat');
+    // debugPrint($booking);
     Get.to(
       () => ChatScreen(
         bookingData: booking,
         receiverId: booking['user_id'],
-        receiverName: booking['user_name'],
-        receiverImage: booking['user_image'],
-        receiverMobile: booking['mobile'],
+        receiverName: booking['user_name'] ?? booking['mobile'] ?? '',
+        receiverImage: booking['user_image'] ?? '',
+        receiverMobile: booking['mobile'] ,
       ),
       transition: Transition.fadeIn,
     );
@@ -1260,7 +1276,9 @@ class HomeController extends GetxController {
     //         ? "ROUND TRIP"
     //         : "ONEWAY";
 
-    final String tripType = Utils.getTripType(booking['trip_type']) == "two_way" ? "ROUND TRIP" :"ONEWAY";
+    final String tripType = Utils.getTripType(booking['trip_type']) == "two_way"
+        ? "ROUND TRIP"
+        : "ONEWAY";
 
     const String appLink =
         "https://play.google.com/store/apps/details?id=com.pickcab.partner";

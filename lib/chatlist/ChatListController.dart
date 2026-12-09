@@ -3,193 +3,125 @@ import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:get/get.dart';
 import 'package:pickcab_partner/utils/ChatUtil.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+
 
 class ChatListController extends GetxController {
+  final String bookingId;
+
+  ChatListController({
+    required this.bookingId,
+  });
+
   final RxList<Map<String, dynamic>> conversations =
       <Map<String, dynamic>>[].obs;
 
   final RxBool isLoading = true.obs;
   final RxString errorMessage = ''.obs;
 
-  StreamSubscription<DatabaseEvent>? _conversationList;
   StreamSubscription<DatabaseEvent>? _chatListSubscription;
-  final Map<String, StreamSubscription<DatabaseEvent>>
-      _bookingConversationSubscriptions = {};
-  final Map<String, Set<String>> _otherUsersByBooking = {};
-  final Map<String, Map<String, dynamic>> _conversationData = {};
-  final Map<String, Map<String, dynamic>> _chatListData = {};
-  String? _currentUserId;
 
-  void getUserConversations(String userId) {
-    if (userId.isEmpty) {
-      errorMessage.value = 'User ID is missing';
-      isLoading.value = false;
-      return;
-    }
+  String loggedInUserId = '';
 
-    if (_currentUserId == userId && _conversationList != null) return;
-
-    _currentUserId = userId;
-    _cancelConversationSubscriptions();
-    _chatListSubscription?.cancel();
-    conversations.clear();
-    _conversationData.clear();
-    _chatListData.clear();
-    isLoading.value = true;
-    errorMessage.value = '';
-
-    _conversationList = FirebaseDatabase.instance
-        .ref('${ChatUtil.NODE_USER_CONVERSATIONS}/$userId')
-        .onValue
-        .listen(
-      _handleUserConversationIndex,
-      onError: (Object error) {
-        errorMessage.value = 'Failed to load conversations';
-        isLoading.value = false;
-      },
-    );
-
-    _chatListSubscription = FirebaseDatabase.instance
-        .ref('${ChatUtil.NODE_CHAT_LIST}/$userId')
-        .onValue
-        .listen(
-      (event) {
-        _chatListData
-          ..clear()
-          ..addAll(_readChildMaps(event.snapshot));
-        _updateConversations();
-      },
-      onError: (Object error) {
-        errorMessage.value = 'Failed to load conversations';
-        isLoading.value = false;
-      },
-    );
+  @override
+  void onInit() {
+    super.onInit();
+    getChatList();
   }
 
-  void _handleUserConversationIndex(DatabaseEvent event) {
-    final otherUsersByBooking = <String, Set<String>>{};
+  // --------------------------------------------------
+  // GET CHAT LIST
+  // --------------------------------------------------
 
-    for (final bookingSnapshot in event.snapshot.children) {
-      final bookingId = bookingSnapshot.key;
-      if (bookingId == null) continue;
+  Future<void> getChatList() async {
+    try {
+      print('getChatList called');
+      print('Booking ID: $bookingId');
 
-      final otherUserIds = bookingSnapshot.children
-          .map((participant) => participant.key)
-          .whereType<String>()
-          .toSet();
-      if (otherUserIds.isNotEmpty) {
-        otherUsersByBooking[bookingId] = otherUserIds;
+      final prefs = await SharedPreferences.getInstance();
+
+      loggedInUserId = prefs.getString('user_id') ?? '';
+
+      if (loggedInUserId.isEmpty) {
+        errorMessage.value = 'User ID is missing';
+        isLoading.value = false;
+        return;
       }
-    }
 
-    for (final bookingId in _bookingConversationSubscriptions.keys.toList()) {
-      if (!otherUsersByBooking.containsKey(bookingId)) {
-        _bookingConversationSubscriptions.remove(bookingId)?.cancel();
-        _conversationData.remove(bookingId);
-      }
-    }
-    _otherUsersByBooking
-      ..clear()
-      ..addAll(otherUsersByBooking);
+      isLoading.value = true;
+      errorMessage.value = '';
 
-    for (final bookingId in otherUsersByBooking.keys) {
-      if (_bookingConversationSubscriptions.containsKey(bookingId)) continue;
+      await _chatListSubscription?.cancel();
 
-      _bookingConversationSubscriptions[bookingId] = FirebaseDatabase.instance
-          .ref('${ChatUtil.NODE_CONVERSATION}/$bookingId')
+      _chatListSubscription = FirebaseDatabase.instance
+          .ref(
+        '${ChatUtil.NODE_CHAT_LIST}/$loggedInUserId/$bookingId',
+      )
           .onValue
           .listen(
-        (conversationEvent) {
-          final value = conversationEvent.snapshot.value;
-          _conversationData[bookingId] = value is Map
-              ? Map<String, dynamic>.from(value)
-              : <String, dynamic>{};
-          _updateConversations();
+            (event) {
+          final result = <Map<String, dynamic>>[];
+
+          for (final userSnapshot in event.snapshot.children) {
+            final otherUserId = userSnapshot.key;
+
+            final value = userSnapshot.value;
+
+            if (otherUserId == null || value is! Map) {
+              continue;
+            }
+
+            result.add({
+              ...Map<String, dynamic>.from(value),
+
+              'bookingId': bookingId,
+              'otherUserId': otherUserId,
+            });
+          }
+
+          // Sort by latest message
+          result.sort((a, b) {
+            final timeA = int.tryParse(
+              a['lastMessageTime']?.toString() ?? '',
+            ) ??
+                0;
+
+            final timeB = int.tryParse(
+              b['lastMessageTime']?.toString() ?? '',
+            ) ??
+                0;
+
+            return timeB.compareTo(timeA);
+          });
+
+          conversations.assignAll(result);
+
+          print('Total Chat Lists: ${conversations.length}');
+
+          isLoading.value = false;
+          errorMessage.value = '';
         },
         onError: (Object error) {
-          errorMessage.value = 'Failed to load conversations';
+          print('Chat List Error: $error');
+
+          errorMessage.value = 'Failed to load chat lists';
           isLoading.value = false;
         },
       );
+    } catch (e) {
+      print('getChatList exception: $e');
+
+      errorMessage.value = 'Something went wrong';
+      isLoading.value = false;
     }
-
-    _updateConversations();
-  }
-
-  Map<String, Map<String, dynamic>> _readChildMaps(DataSnapshot snapshot) {
-    final result = <String, Map<String, dynamic>>{};
-    for (final child in snapshot.children) {
-      final value = child.value;
-      if (child.key != null && value is Map) {
-        result[child.key!] = Map<String, dynamic>.from(value);
-      }
-    }
-    return result;
-  }
-
-  void _updateConversations() {
-    final result = <Map<String, dynamic>>[];
-
-    for (final entry in _otherUsersByBooking.entries) {
-      final bookingId = entry.key;
-      final conversation = _conversationData[bookingId];
-      if (conversation == null || conversation.isEmpty) continue;
-
-      final bookingDataValue = conversation['bookingData'];
-      final bookingData = bookingDataValue is Map
-          ? Map<String, dynamic>.from(bookingDataValue)
-          : <String, dynamic>{};
-      final chatListEntry = _chatListData[bookingId] ?? const {};
-
-      for (final otherUserId in entry.value) {
-        final name = chatListEntry['otherUserName']?.toString() ??
-            bookingData['user_name']?.toString() ??
-            'User';
-        final image = chatListEntry['otherUserImage']?.toString() ??
-            bookingData['user_image']?.toString() ??
-            '';
-        final mobile = chatListEntry['otherUserMobile']?.toString() ??
-            bookingData['mobile']?.toString() ??
-            '';
-
-        result.add({
-          ...chatListEntry,
-          ...conversation,
-          'bookingId': bookingId,
-          'conversationId': bookingId,
-          'otherUserId': otherUserId,
-          'name': name,
-          'userImage': image,
-          'otherUserMobile': mobile,
-          'bookingData': bookingData,
-        });
-      }
-    }
-
-    result.sort((a, b) {
-      final timeA = int.tryParse(a['lastMessageTime']?.toString() ?? '') ?? 0;
-      final timeB = int.tryParse(b['lastMessageTime']?.toString() ?? '') ?? 0;
-      return timeB.compareTo(timeA);
-    });
-
-    conversations.assignAll(result);
-    isLoading.value = false;
-    errorMessage.value = '';
-  }
-
-  void _cancelConversationSubscriptions() {
-    for (final subscription in _bookingConversationSubscriptions.values) {
-      subscription.cancel();
-    }
-    _bookingConversationSubscriptions.clear();
-    _otherUsersByBooking.clear();
   }
 
   @override
   void onClose() {
-    _conversationList?.cancel();
     _chatListSubscription?.cancel();
-    _cancelConversationSubscriptions();
     super.onClose();
   }
 }
+
+
